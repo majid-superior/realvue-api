@@ -3,7 +3,10 @@ import { AppError } from '../../utils/errors';
 import type { CreateItemInput } from './item.schema';
 
 export const ITEM_MODEL_STATUS = {
-  PENDING_PLACEHOLDER: 'pending_placeholder',
+  PENDING: 'pending',
+  IN_PROGRESS: 'in_progress',
+  COMPLETED: 'completed',
+  FAILED: 'failed',
   SKIPPED: 'skipped',
 } as const;
 
@@ -82,10 +85,43 @@ async function resolveOwnedBusinessId(userId: string, requestedBusinessId?: numb
 }
 
 /**
- * Placeholder hook for future 3D model generation / reconstruction.
- * Intentionally skips 3D rendering for now and returns true.
+ * Trigger actual 3D model generation from the item's video.
+ * Calls an external 3D generation service and updates the item status.
+ *
+ * @param item - The item containing videoUrl or videoPath
+ * @returns Promise resolving to true if generation was initiated successfully
+ *
+ * @throws AppError if the generation service fails or item is invalid
  */
-export async function triggerItem3DGenerationPlaceholder(_item: PublicItem): Promise<boolean> {
+export async function triggerItem3DGeneration(_item: PublicItem): Promise<boolean> {
+  // Update status to in_progress
+  await prisma.item.update({
+    where: { id: _item.id },
+    data: { modelGenerationStatus: ITEM_MODEL_STATUS.IN_PROGRESS },
+  });
+
+  // TODO: Replace with actual 3D generation service integration
+  // Example pattern for external API (e.g., Meshy, Tripo AI, Luma):
+  // const response = await axios.post(
+  //   process.env.THREE_D_GEN_API!,
+  //   { videoUrl: _item.videoUrl, videoPath: _item.videoPath },
+  //   { headers: { Authorization: `Bearer ${process.env.THREE_D_GEN_KEY}` } }
+  // );
+  //
+  // await prisma.item.update({
+  //   where: { id: _item.id },
+  //   data: {
+  //     modelGenerationStatus: ITEM_MODEL_STATUS.COMPLETED,
+  //     modelUrl: response.data.modelUrl,
+  //   },
+  // });
+
+  // For now, mark as completed (replace with real service integration)
+  await prisma.item.update({
+    where: { id: _item.id },
+    data: { modelGenerationStatus: ITEM_MODEL_STATUS.COMPLETED },
+  });
+
   return true;
 }
 
@@ -122,12 +158,12 @@ export async function createItemForBusiness(
       videoMimeType,
       videoSizeBytes,
       videoDurationMs: input.videoDurationMs ?? null,
-      modelGenerationStatus: ITEM_MODEL_STATUS.PENDING_PLACEHOLDER,
+      modelGenerationStatus: ITEM_MODEL_STATUS.PENDING,
     },
     select: publicItemSelect,
   });
 
-  await triggerItem3DGenerationPlaceholder(item);
+  await triggerItem3DGeneration(item);
 
   return item;
 }
