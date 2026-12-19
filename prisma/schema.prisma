@@ -1,0 +1,53 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Business {
+  id           Int      @id @default(autoincrement())
+  businessName String
+  address      String?
+  phoneNumber  String?
+  qr           String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  users        User[]
+  items        Item[]
+
+  @@map("businesses")
+}
+
+model Item {
+  id                    Int      @id @default(autoincrement())
+  businessId            Int
+  business              Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name                  String
+  videoUrl              String
+  videoPath             String
+  videoMimeType         String?
+  videoSizeBytes        Int?
+  videoDurationMs       Int?
+  modelGenerationStatus String   @default("pending_placeholder")
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([businessId])
+  @@map("items")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  businessId   Int
+  business     Business @relation(fields: [businessId], references: [id])
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("users")
+}
