@@ -27,6 +27,16 @@ jobs:
       - name: Type check
         run: npm run typecheck
 
+      - name: Set Railway environment variables
+        uses: railwayapp/actions-set-env@v1
+        with:
+          CORS_ORIGIN: "https://realvueplus.netlify.app"
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          JWT_EXPIRES_IN: ${{ secrets.JWT_EXPIRES_IN || '7d' }}
+          NODE_ENV: ${{ secrets.NODE_ENV || 'production' }}
+          PORT: ${{ secrets.PORT || '4000' }}
+
       - name: Build project
         run: npm run build
 
