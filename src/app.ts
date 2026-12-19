@@ -19,7 +19,26 @@ export function createApp(): express.Express {
   );
   app.use(
     cors({
-      origin: env.CORS_ORIGIN,
+      origin(origin, callback) {
+        if (!origin || origin === env.CORS_ORIGIN) {
+          callback(null, true);
+          return;
+        }
+
+        if (env.NODE_ENV !== 'production') {
+          try {
+            const hostname = new URL(origin).hostname;
+            if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]') {
+              callback(null, true);
+              return;
+            }
+          } catch {
+            // Invalid origins are rejected below.
+          }
+        }
+
+        callback(new Error(`Origin is not allowed by CORS: ${origin}`));
+      },
       credentials: true,
     }),
   );
