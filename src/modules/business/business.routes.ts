@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { requireAuth } from '../../middleware/requireAuth';
-import { uploadItemVideo } from '../../middleware/upload';
+import { uploadItemImage } from '../../middleware/upload';
 import {
   createItemHandler,
   listBusinessItemsHandler,
@@ -25,7 +25,7 @@ businessRouter.get('/me', getMyBusinessHandler);
 businessRouter.put('/', updateMyBusinessHandler);
 businessRouter.patch('/', updateMyBusinessHandler);
 businessRouter.post('/qr', regenerateMyBusinessQrHandler);
-businessRouter.post('/item', uploadItemVideo, createItemHandler);
+businessRouter.post('/item', uploadItemImage, createItemHandler);
 businessRouter.get('/items', listMyItemsHandler);
 businessRouter.get('/:businessId/items', listBusinessItemsHandler);
 businessRouter.get('/:id', getBusinessByIdHandler);

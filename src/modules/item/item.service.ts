@@ -1,6 +1,7 @@
 import { prisma } from '../../lib/prisma';
 import { AppError } from '../../utils/errors';
 import type { CreateItemInput } from './item.schema';
+import { generateItemModel } from '../tripo/tripo.service';
 
 export const ITEM_MODEL_STATUS = {
   PENDING: 'pending',
@@ -17,12 +18,12 @@ export interface PublicItem {
   id: number;
   businessId: number;
   name: string;
-  videoUrl: string;
-  videoPath: string;
-  videoMimeType: string | null;
-  videoSizeBytes: number | null;
-  videoDurationMs: number | null;
+  imageUrl: string;
+  imagePath: string;
+  imageMimeType: string | null;
+  imageSizeBytes: number | null;
   modelGenerationStatus: string;
+  modelUrl: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -31,17 +32,17 @@ export const publicItemSelect = {
   id: true,
   businessId: true,
   name: true,
-  videoUrl: true,
-  videoPath: true,
-  videoMimeType: true,
-  videoSizeBytes: true,
-  videoDurationMs: true,
+  imageUrl: true,
+  imagePath: true,
+  imageMimeType: true,
+  imageSizeBytes: true,
   modelGenerationStatus: true,
+  modelUrl: true,
   createdAt: true,
   updatedAt: true,
 } as const;
 
-export interface UploadedVideoFile {
+export interface UploadedImageFile {
   filename: string;
   path: string;
   mimetype: string;
@@ -85,79 +86,92 @@ async function resolveOwnedBusinessId(userId: string, requestedBusinessId?: numb
 }
 
 /**
- * Trigger actual 3D model generation from the item's video.
+ * Trigger actual 3D model generation from the item's image.
  * Calls an external 3D generation service and updates the item status.
  *
- * @param item - The item containing videoUrl or videoPath
+ * @param item - The item containing imageUrl or imagePath
  * @returns Promise resolving to true if generation was initiated successfully
  *
  * @throws AppError if the generation service fails or item is invalid
  */
-export async function triggerItem3DGeneration(_item: PublicItem): Promise<boolean> {
+export async function triggerItem3DGeneration(item: PublicItem): Promise<boolean> {
   // Update status to in_progress
   await prisma.item.update({
-    where: { id: _item.id },
+    where: { id: item.id },
     data: { modelGenerationStatus: ITEM_MODEL_STATUS.IN_PROGRESS },
   });
 
-  // TODO: Replace with actual 3D generation service integration
-  // Example pattern for external API (e.g., Meshy, Tripo AI, Luma):
-  // const response = await axios.post(
-  //   process.env.THREE_D_GEN_API!,
-  //   { videoUrl: _item.videoUrl, videoPath: _item.videoPath },
-  //   { headers: { Authorization: `Bearer ${process.env.THREE_D_GEN_KEY}` } }
-  // );
-  //
-  // await prisma.item.update({
-  //   where: { id: _item.id },
-  //   data: {
-  //     modelGenerationStatus: ITEM_MODEL_STATUS.COMPLETED,
-  //     modelUrl: response.data.modelUrl,
-  //   },
-  // });
+  try {
+    const result = await generateItemModel({
+      id: item.id,
+      imageUrl: item.imageUrl,
+      imagePath: item.imagePath,
+      imageMimeType: item.imageMimeType,
+    });
 
-  // For now, mark as completed (replace with real service integration)
-  await prisma.item.update({
-    where: { id: _item.id },
-    data: { modelGenerationStatus: ITEM_MODEL_STATUS.COMPLETED },
-  });
+    if (result.status === 'completed') {
+      await prisma.item.update({
+        where: { id: item.id },
+        data: {
+          modelGenerationStatus: ITEM_MODEL_STATUS.COMPLETED,
+          modelUrl: result.modelUrl,
+        },
+      });
+      return true;
+    }
 
-  return true;
+    await prisma.item.update({
+      where: { id: item.id },
+      data: {
+        modelGenerationStatus: ITEM_MODEL_STATUS.FAILED,
+        modelGenerationError: result.error,
+      },
+    });
+    return false;
+  } catch (error) {
+    await prisma.item.update({
+      where: { id: item.id },
+      data: {
+        modelGenerationStatus: ITEM_MODEL_STATUS.FAILED,
+        modelGenerationError: error instanceof Error ? error.message : String(error),
+      },
+    });
+    return false;
+  }
 }
 
 export async function createItemForBusiness(
   userId: string,
   input: CreateItemInput,
-  uploadedFile?: UploadedVideoFile,
+  uploadedFile?: UploadedImageFile,
 ): Promise<PublicItem> {
   const businessId = await resolveOwnedBusinessId(userId, input.businessId);
 
-  let videoUrl: string;
-  let videoPath: string;
-  let videoMimeType: string | null = input.videoMimeType ?? null;
-  let videoSizeBytes: number | null = input.videoSizeBytes ?? null;
+  let imageUrl: string;
+  let imagePath: string;
+  let imageMimeType: string | null = input.imageMimeType ?? null;
+  let imageSizeBytes: number | null = input.imageSizeBytes ?? null;
 
   if (uploadedFile) {
-    videoPath = uploadedFile.path;
-    videoUrl = `/uploads/items/${uploadedFile.filename}`;
-    videoMimeType = uploadedFile.mimetype;
-    videoSizeBytes = uploadedFile.size;
-  } else if (input.videoUrl) {
-    videoUrl = input.videoUrl;
-    videoPath = input.videoPath ?? input.videoUrl;
+    imagePath = uploadedFile.path;
+    imageUrl = `/uploads/items/${uploadedFile.filename}`;
+    imageMimeType = uploadedFile.mimetype;
+    imageSizeBytes = uploadedFile.size;
+  } else if (input.imageUrl) {
+    imageUrl = input.imageUrl;
+    imagePath = input.imagePath ?? input.imageUrl;
   } else {
-    throw new AppError(400, 'A video file or videoUrl is required');
+    throw new AppError(400, 'An image file or imageUrl is required');
   }
 
   const item = await prisma.item.create({
     data: {
       businessId,
       name: input.name,
-      videoUrl,
-      videoPath,
-      videoMimeType,
-      videoSizeBytes,
-      videoDurationMs: input.videoDurationMs ?? null,
+      imageUrl,
+      imagePath,
+      imageMimeType,
+      imageSizeBytes,
       modelGenerationStatus: ITEM_MODEL_STATUS.PENDING,
     },
     select: publicItemSelect,

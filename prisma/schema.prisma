@@ -26,13 +26,14 @@ model Item {
   businessId            Int
   business              Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
   name                  String
-  videoUrl              String
-  videoPath             String
-  videoMimeType         String?
-  videoSizeBytes        Int?
-  videoDurationMs       Int?
+  imageUrl              String
+  imagePath             String
+  imageMimeType         String?
+  imageSizeBytes        Int?
   modelGenerationStatus String   @default("pending")
   modelUrl              String?
+  tripoTaskId           String?
+  modelGenerationError String?
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 

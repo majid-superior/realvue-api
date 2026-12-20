@@ -20,7 +20,7 @@ export function errorHandler(
 
   if (err instanceof multer.MulterError) {
     if (err.code === 'LIMIT_FILE_SIZE') {
-      res.status(413).json({ message: 'Uploaded video exceeds maximum allowed file size' });
+      res.status(413).json({ message: 'Uploaded image exceeds maximum allowed file size' });
       return;
     }
     res.status(400).json({ message: err.message });
